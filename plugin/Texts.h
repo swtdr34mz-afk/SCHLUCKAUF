@@ -7,7 +7,7 @@ static const swtd::TipText kTips[] = {
     { "PITCH", u8"Every repeat goes up or down by this." },
     { "GATE", u8"How much of every repeat is heard." },
     { "CHANCE", u8"How often something happens. 100 %: all the time." },
-    { "FADE", u8"Softer edges between the slices." },
+    { "FADE", u8"How long the crossfade at every cut is. Longer is softer." },
     { "TRICK", u8"ALL, or only STUTTER, REVERSE or TAPE STOP." },
     { "MIX", u8"Dry to wet." },
     { "DISPLAY", u8"One bar. What jumps stutters, what sinks is the tape stopping." },
