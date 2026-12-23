@@ -126,7 +126,7 @@ void FxProcessor::prepareToPlay(double sr, int block)
     for (auto &d : dry) d.prepare(engine->latency());
     spare.setSize(4, maxBlock);
     thru.prepare(sr, 20); wake.prepare(sr, 5); thru.t = 0; wake.t = 1; lastRun = 0;
-    host = {}; clock.reset();
+    host = {}; clock.reset(); rest.reset();
     keys.clearQuick();
     keys.ensureStorageAllocated(40);
 }
@@ -172,9 +172,10 @@ void FxProcessor::run(juce::AudioBuffer<float> &b, bool bypassed)
     lastRun = nowMs;
     const bool monoIn = getTotalNumInputChannels() < 2;
     for (int at = 0; at < total;) {
-        const int n = juce::jmin(maxBlock, total - at);
+        int n = juce::jmin(maxBlock, total - at);
         float *L = b.getWritePointer(0, at), *R = chans > 1 ? b.getWritePointer(1, at) : spare.getWritePointer(2);
         if (monoIn) std::copy(L, L + n, R);
+        n = rest.before(host, L, R, n);
         float *dl = spare.getWritePointer(0), *dr = spare.getWritePointer(1);
         for (int i = 0; i < n; i++) {
             const float w = wake.t < 1 ? wake(true) : 1.0f, d = wakeDry ? w : 1.0f;
@@ -186,7 +187,8 @@ void FxProcessor::run(juce::AudioBuffer<float> &b, bool bypassed)
         if (!guard.outBlock(L, R, n, engine->top())) engine->reset();
         if (bypassed || thru.t > 0)
             for (int i = 0; i < n; i++) { const float w = thru(bypassed); L[i] += w * (dl[i] - L[i]); R[i] += w * (dr[i] - R[i]); }
-        host.ppq += n * host.beats(getSampleRate());   /* (free running when the host stands still) */
+        host.ppq += n * host.beats(getSampleRate());   /* (runs on when the host stands still, until it is silent) */
+        rest.after(host, L, R, n, getSampleRate());
         at += n;
     }
     for (int c = 2; c < chans; c++) b.clear(c, 0, total);

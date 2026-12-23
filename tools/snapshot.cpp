@@ -4,6 +4,13 @@
 #include "FxEditor.h"
 /* switched off and on in the middle of a held chord - by the host's bypass, and by a host that just stops calling: no edge
  * louder than what the effect does by itself */
+/* the song stands still: the steps run while something is heard and rest after a bar of silence */
+static int resting()
+{
+    FxProcessor p; p.setPlayConfigDetails(2, 2, 48000, 512); p.prepareToPlay(48000, 512); juce::AudioBuffer<float> b(2, 512); juce::MidiBuffer m; double at[4] = {};
+    for (int part = 0; part < 4; part++) for (int k = 0; k < 400; k++) { for (int i = 0; i < 512; i++) for (int c = 0; c < 2; c++) b.setSample(c, i, part & 1 ? 0.2f * std::sin(0.05f * (float)i) : 0.0f); p.processBlock(b, m); at[part] = p.beat(); }
+    const bool ok = at[0] == 0 && at[1] > 4096 && at[3] > 4096 && std::abs(at[3] - at[1]) < 1e-6; std::printf("%sstanding still: %.2f, %.2f, %.2f, %.2f\n", ok ? "" : "FAIL ", at[0], at[1], at[2], at[3]); return ok ? 0 : 1;
+}
 static int switching(int program)
 {
     FxProcessor p; p.setPlayConfigDetails(2, 2, 48000, 512); p.prepareToPlay(48000, 512); p.setCurrentProgram(program);
@@ -31,6 +38,7 @@ int main(int argc, char **argv)
     juce::ScopedJuceInitialiser_GUI gui;
     int bad = 0;
     for (int k = 0; k < 4; k++) bad += switching(k);
+    bad += resting();
     FxProcessor p;
     p.setPlayConfigDetails(2, 2, 48000, 512);
     p.prepareToPlay(48000, 512);
