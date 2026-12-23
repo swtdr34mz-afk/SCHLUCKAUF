@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+<!-- no-announce -->
+- When the song is stopped, the hiccup rests after a bar of silence instead of running on
+- Playing live with the song stopped still works, and now it always begins on the first step, with your first sound
 
 ## 1.0
 <!-- no-announce -->

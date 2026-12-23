@@ -15,4 +15,6 @@ void pluginTests()
         auto w = values(pr); w[CHANCE] = tr ? 1.0f : 0.6f; w[TRICK] = (float)tr; w[SLICE] = (float)sl; w[GATE] = gate; w[PITCH] = pitch; const double x = edge(run(w, in2, 48000, 512, nullptr, 123, 0.008)) - lv; worst = std::max(worst, x);
         CHECK(x < -45, "program %d, trick %d, slice %d, gate %.1f, pitch %.0f: a cut clicks (%.0f dB)", pr, tr, sl, (double)gate, (double)pitch, x); }
     std::printf("  the hardest cut of all settings: %.0f dB\n", worst);
+    for (int pr = 0; pr < 4; pr++) restCheck(values(pr), fxSpec().presets[(size_t)pr].name);
+    for (int tr = 1; tr < 4; tr++) { auto x = values(); x[CHANCE] = 1; x[TRICK] = (float)tr; restCheck(x, "every slice"); }
 }

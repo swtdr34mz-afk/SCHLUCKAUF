@@ -22,6 +22,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', u8"STEP 3", u8"SLICE 1/32 and PITCH up for risers." },
     { 'H', u8"Good to know", u8"" },
     { 'P', u8"The dice are tied to the position in the song: the same place always hiccups the same way, so your bounce sounds like your session.", u8"" },
+    { 'P', u8"With the song stopped you can still play through it live: it begins with your first sound and rests after a bar of silence.", u8"" },
     { 'H', u8"Good to know", u8"" },
     { 'P', u8"Right-click a knob for MIDI Learn. Double-click: back to the default. Cmd/Ctrl-click: type a value. Shift while turning: fine.", u8"" },
     { 0, nullptr, nullptr },

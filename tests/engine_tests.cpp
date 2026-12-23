@@ -43,6 +43,28 @@ Take run(const std::vector<float> &p, Take t, double sr, int block, fx::Engine *
     }
     return t;
 }
+Take stopped(const std::vector<float> &p, Take t, double sr, int block)
+{
+    auto e = fxMakeEngine(); e->prepare(sr, block); fx::Host h; fx::Rest r; r.reset();
+    for (size_t at = 0; at < t.L.size();) {
+        float *L = t.L.data() + at, *R = t.R.data() + at; const int n = r.before(h, L, R, (int)std::min((size_t)block, t.L.size() - at));
+        e->process(L, R, n, p.data(), h); h.ppq += n * h.beats(sr); r.after(h, L, R, n, sr); at += (size_t)n;
+    }
+    return t;
+}
+void restCheck(const std::vector<float> &p, const char *name)
+{
+    const auto tone = pad(48000, 5); const auto song = run(p, tone, 48000); Buf first;
+    /* the wait before it: long ones that end anywhere, the last after having played already */
+    for (int wait : {100000, 150001, 333333, -200123}) {
+        Take t; if (wait < 0) { t = pad(48000, 1.37); wait = -wait; } const size_t from = t.L.size() + (size_t)wait; t.L.resize(from); t.R.resize(from);
+        t.L.insert(t.L.end(), tone.L.begin(), tone.L.end()); t.R.insert(t.R.end(), tone.R.begin(), tone.R.end());
+        auto o = stopped(p, t, 48000).L; o.erase(o.begin(), o.begin() + (long)from); if (first.empty()) first = o;
+        double d = 0; Buf off; for (size_t i = 0; i < o.size(); i++) { d = std::max(d, (double)std::fabs(o[i] - first[i])); off.push_back(o[i] - song.L[i]); }
+        CHECK(d < 0.001, "%s: standing still, %d samples of silence, then a sound: another start than the last time (%.3f)", name, wait, d);
+        const double far = rms(off, 24000) - rms(song.L, 24000); CHECK(far < -20, "%s: standing still, silence, then a sound: not what the song's first bar does (%.0f dB)", name, far);
+    }
+}
 double rms(const Buf &b, size_t from, size_t to) { if (!to) to = b.size(); double s = 0; for (size_t i = from; i < to; i++) s += (double)b[i] * b[i]; return 10 * std::log10(s / (double)(to - from) + 1e-20); }
 double toneDb(const Buf &b, double hz, double sr, size_t from)
 {
@@ -89,6 +111,10 @@ int main()
       CHECK(worst < 1e-9 && off < 0.012, "clock: steps of %.5f, %.4f off", worst, off);
       const double at = h.ppq; for (int k = 0; k < 50; k++) { c.begin(h, true, 5.0, 256, 48000); h.ppq += 256 * h.beats(48000); } (void)at; CHECK(std::fabs(h.ppq - 5.0 - 50 * 256 / 24000.0) < 1e-6, "clock: a frozen host stops the time");
       c.begin(h, true, 64.0, 256, 48000); CHECK(h.ppq == 64.0, "clock: does not jump along"); }
+    /* the question "is it meant to run on when the song is stopped?": only as long as something is heard */
+    { fx::Rest r; r.reset(); fx::Host h; Buf z(256, 0.0f), q(256, 0.0f); q[100] = 0.5f; const auto go = [&](const Buf &b, int blocks) { for (int k = 0; k < blocks; k++) for (int at = 0; at < 256;) { const int n = r.before(h, b.data() + at, b.data() + at, 256 - at); h.ppq += n * h.beats(48000); r.after(h, b.data() + at, b.data() + at, n, 48000); at += n; } };
+      go(z, 50); CHECK(h.ppq == 0, "rest: runs in silence"); go(q, 1); CHECK(std::fabs(h.ppq - 4096 - 156 / 24000.0) < 1e-9, "rest: the first sound is not the first step"); go(z, 300); CHECK(h.ppq > 4099, "rest: a short pause stops it"); go(q, 1); go(z, 400); CHECK(h.ppq == 0, "rest: does not rest after a bar of silence");
+      h.playing = true; h.ppq = 7; go(z, 1000); CHECK(h.ppq > 17, "rest: stops a song that plays"); }
     /* the guard */
     { fx::Guard g; g.prepare(48000); Buf a(512, 0.0f), b(512, 0.0f); a[5] = NAN; g.inBlock(b.data(), b.data(), 512); CHECK(!g.outBlock(a.data(), b.data(), 512) && a[5] == 0, "guard lets NaN through");
       Buf c(512, 3.0f), d(512, 3.0f), q(512, 0.1f); fx::Guard h; h.prepare(48000); h.inBlock(q.data(), q.data(), 512); h.outBlock(c.data(), d.data(), 512); CHECK(c[100] <= 0.967f, "guard: no ceiling");

@@ -36,6 +36,7 @@ public:
     static juce::File presetFolder();
     void loadUserPresets();
     bool writePreset(const juce::String &name);
+    double beat() const { return host.ppq; }        /* (for the tests) */
     bool edited() const;                    /* the knobs no longer stand where the program put them */
 
     juce::RangedAudioParameter *param(int i) const { return params[(size_t)i]; }
@@ -64,7 +65,7 @@ private:
     juce::AudioBuffer<float> spare;
     fx::Host host;
     juce::Array<int> keys;                  /* the MIDI keys held, the newest last */
-    fx::Clock clock;
+    fx::Clock clock; fx::Rest rest;
     fx::Turn thru, wake;                    /* thru 0: the effect, 1: the delayed input (20 ms between them) */
     bool wakeDry = false, wasBypassed = false;
     double lastRun = 0;                     /* when audio last came by: some hosts simply stop calling what is switched off */
