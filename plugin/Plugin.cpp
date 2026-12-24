@@ -27,6 +27,7 @@ namespace
  * recorded before it - so the first hit of a piece is heard whole and nothing ever begins or ends in the middle of a wave. */
 struct Hiccup : Engine {
     struct Voice { bool on = false, up = false; double pos = 0, rate = 1; float t = 0; };
+    double tail() const override { return 10; }         /* a slice goes on after the music: 1.4 s at 120 bpm, longer in a slow song */
     double sr = 48000; std::vector<float> b[2]; long long w = 0; int mask = 0; Voice v[6]; int cur = -1;    /* cur: the voice being heard, -1: the live sound (or a gap) */
     float live = 1; bool liveUp = true; int trick = 0, kind_ = 0, reps = 1, sliceN = 1, len = 1, run = 0, fd = 500, cell = -1, wrap = 0; long long lastSlot = -999999; Smooth sMix; float peak[16] = {};
     void prepare(double r, int) override { sr = r; int n = 1; while (n < sr * 12) n <<= 1; mask = n - 1; for (auto &q : b) q.assign((size_t)n, 0); sMix.prepare(sr); reset(); }
