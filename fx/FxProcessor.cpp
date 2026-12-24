@@ -127,8 +127,7 @@ void FxProcessor::prepareToPlay(double sr, int block)
     spare.setSize(4, maxBlock);
     thru.prepare(sr, 20); wake.prepare(sr, 5); thru.t = 0; wake.t = 1; lastRun = 0;
     host = {}; clock.reset(); rest.reset();
-    keys.clearQuick();
-    keys.ensureStorageAllocated(40);
+    keys.n = 0;
 }
 void FxProcessor::processBlock(juce::AudioBuffer<float> &b, juce::MidiBuffer &midi)
 {
@@ -136,11 +135,11 @@ void FxProcessor::processBlock(juce::AudioBuffer<float> &b, juce::MidiBuffer &mi
     for (const auto e : midi) {
         const auto m = e.getMessage();
         midiLearn.handle(m, *this, false);
-        if (m.isNoteOn()) { hit = e.samplePosition; keys.removeFirstMatchingValue(m.getNoteNumber()); if (keys.size() < 32) keys.add(m.getNoteNumber()); }
-        if (m.isNoteOff()) keys.removeFirstMatchingValue(m.getNoteNumber());
-        if (m.isAllNotesOff() || m.isAllSoundOff()) keys.clearQuick();
+        if (m.isNoteOn()) { hit = e.samplePosition; keys.add(m.getNoteNumber()); }
+        if (m.isNoteOff()) keys.drop(m.getNoteNumber());
+        if (m.isAllNotesOff() || m.isAllSoundOff()) keys.n = 0;
     }
-    host.note = keys.isEmpty() ? -1 : keys.getLast();
+    host.note = keys.n == 0 ? -1 : keys.k[keys.n - 1];
     midi.clear();
     run(b, false);
 }
