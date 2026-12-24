@@ -100,6 +100,19 @@ int main()
       CHECK(finite(t, 60), "parameters thrown about: not finite");
       auto q = values(); Take z; z.L.assign(48000 * 6, 0); z.R = z.L; z = run(q, z, 48000, 128, e.get());
       CHECK(rms(z.L, 48000 * 5) < -90, "still sounding five seconds after the input stopped (%.0f dB)", rms(z.L, 48000 * 5)); }
+    /* it rings on no longer than it tells the host, whatever is set: a loud sound, then silence */
+    { std::vector<std::vector<float>> sets; for (int pr = 0; pr < (int)s.presets.size(); pr++) sets.push_back(values(pr));
+      for (size_t i = 0; i < (size_t)np; i++) for (float x : {s.params[i].min, s.params[i].max}) { auto v = values(); v[i] = x; sets.push_back(v); }
+      std::mt19937 g(5); std::uniform_real_distribution<float> u(0, 1);
+      for (int k = 0; k < 12; k++) { auto v = values(); for (size_t i = 0; i < (size_t)np; i++) { const float r = u(g); v[i] = s.params[i].min + (r < 0.3f ? 0 : r > 0.7f ? 1 : r) * (s.params[i].max - s.params[i].min); } sets.push_back(v); }
+      double most = 0, told = 0; const size_t on = 96000;
+      for (auto &v : sets) {
+          auto e = fxMakeEngine(); e->prepare(48000, 256); told = e->tail(); Take t; t.L.assign(on + (size_t)(48000 * (std::min(told, 60.0) + 3)), 0);
+          for (size_t i = 0; i < on; i++) { const double q = (double)i / 48000 * 6.283185307179586; t.L[i] = (float)(0.45 * std::sin(55 * q) + 0.3 * std::sin(440 * q) + 0.2 * std::sin(3000 * q)); }
+          t.R = t.L; for (auto &x : t.R) x *= 0.9f;
+          t = run(v, t, 48000, 256, e.get()); size_t last = on; for (size_t i = on; i < t.L.size(); i++) if (std::max(std::fabs(t.L[i]), std::fabs(t.R[i])) > 0.001f) last = i;
+          most = std::max(most, (double)(last - on) / 48000); }
+      std::printf("  rings on for %.2f s at most, tells the host %.0f s\n", most, told); CHECK(most <= told, "rings on for %.2f s, but tells the host %.2f", most, told); }
     /* MIX at zero: the input, delayed by the latency, bit for bit within rounding */
     for (int i = 0; i < np; i++) if (std::string(s.params[(size_t)i].id) == "mix") {
         auto v = values(); v[(size_t)i] = 0; auto e = fxMakeEngine(); e->prepare(48000, 256); auto in = drums(48000, 1), o = run(v, in, 48000, 256, e.get());

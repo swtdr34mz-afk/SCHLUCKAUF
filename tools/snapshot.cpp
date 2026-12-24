@@ -82,6 +82,15 @@ int main(int argc, char **argv)
             if (ed->getComponentAt(last) != c) { bad++; std::printf("FAIL edge: %s\n", c->getTitle().toRawUTF8()); }
         }
     }
+    { const auto knobs = [&] { int n = 0; for (auto *c : ed->getChildren()) n += dynamic_cast<FxKnob *>(c) != nullptr; return n; };
+      const bool pro = p.uiPro; const auto say = [&](bool ok, const char *what) { if (!ok) { bad++; std::printf("FAIL %s\n", what); } };
+      if (p.getTailLengthSeconds() != p.engine->tail() || !(p.getTailLengthSeconds() > 0)) say(false, "the host is not told how long it rings on");
+      e->setPro(false); const int few = knobs(); e->setPro(true); const int all = knobs(); e->setPro(false);
+      FxProcessor q; q.uiPro = true; juce::MemoryBlock other; q.getStateInformation(other); p.setStateInformation(other.getData(), (int)other.getSize()); e->refresh(); say(knobs() == all && all >= few, "a state loaded with PRO on, the window open: its knobs follow");
+      struct Count : juce::AudioProcessorParameter::Listener { int on = 0; void parameterValueChanged(int, float) override {} void parameterGestureChanged(int, bool s) override { on += s ? 1 : -1; } } n;
+      FxKnob *k = nullptr; for (auto *c : ed->getChildren()) if (!k) k = dynamic_cast<FxKnob *>(c);
+      k->parameter()->addListener(&n); auto *prm = k->parameter(); swtd::gestureTouch(k, prm); const int open = n.on; e->setPro(false); say(open == 1 && n.on == 0, "PRO pressed right after the wheel: the automation is let go"); prm->removeListener(&n);
+      p.setStateInformation(st.getData(), (int)st.getSize()); e->setPro(pro); }
     const float s = argc > 2 ? (float)std::atof(argv[2]) : 1;
     auto im = ed->createComponentSnapshot(ed->getLocalBounds(), false, s);
     juce::File f(juce::File::getCurrentWorkingDirectory().getChildFile(argc > 1 ? argv[1] : "shot.png"));

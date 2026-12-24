@@ -140,6 +140,8 @@ public:
     virtual void process(float *L, float *R, int n, const float *p, const Host &h) = 0;
     /* the emergency ceiling: only a limiter that keeps its own word may ask for another one */
     virtual float top() const { return 0.966f; }
+    /* seconds it goes on after the input (infinite while it holds something): hosts may switch an effect off after that */
+    virtual double tail() const { return 1; }
     /* what the display shows (written by the audio thread) */
     std::array<std::atomic<float>, 128> m{};
 };
